@@ -1,0 +1,93 @@
+.how-it-works-section {
+  padding: 6.5rem 0 5rem;
+}
+
+.how-it-works-container {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5rem;
+  align-items: center;
+}
+
+.section-title {
+  font-size: clamp(2.4rem, 4vw, 3.4rem);
+  margin-bottom: 1rem;
+}
+
+.section-subtitle {
+  font-size: 1.05rem;
+  margin-bottom: 2.4rem;
+  max-width: 460px;
+}
+
+.steps {
+  margin-bottom: 2.4rem;
+}
+
+.step {
+  display: flex;
+  align-items: flex-start;
+  gap: 1.2rem;
+  margin-bottom: 1.3rem;
+}
+
+.step-icon {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  color: var(--navy);
+  background: var(--white);
+  border: 1px solid var(--line);
+  flex-shrink: 0;
+}
+
+.step-text h3 {
+  font-size: 1.45rem;
+  margin-bottom: 0.2rem;
+}
+
+.visual-card {
+  background: var(--white);
+  border-radius: 28px;
+  overflow: hidden;
+  box-shadow: var(--shadow-md);
+  border: 1px solid var(--line);
+}
+
+.visual-card img {
+  height: 280px;
+  width: 100%;
+  object-fit: cover;
+}
+
+.visual-card-content {
+  padding: 1.8rem 1.8rem 2rem;
+}
+
+.visual-card h4 {
+  font-size: 1.7rem;
+  margin-bottom: 0.5rem;
+}
+
+.visual-card p {
+  margin-bottom: 1.2rem;
+}
+
+.get-started-link {
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-size: 0.78rem;
+  color: var(--crimson);
+}
+
+@media (max-width: 900px) {
+  .how-it-works-container {
+    grid-template-columns: 1fr;
+    gap: 2.5rem;
+  }
+}

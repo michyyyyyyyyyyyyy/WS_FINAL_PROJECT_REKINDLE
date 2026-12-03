@@ -1,0 +1,14 @@
+.dashboard-panel {
+  background: var(--white);
+  border-radius: 24px;
+  padding: 1.8rem;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid var(--line);
+}
+
+.panel-title {
+  font-size: 1.8rem;
+  margin-bottom: 1.3rem;
+  border-bottom: 1px solid var(--line);
+  padding-bottom: 0.9rem;
+}

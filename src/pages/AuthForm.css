@@ -1,0 +1,123 @@
+.auth-page {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: calc(100vh - var(--header-h));
+  background-color: var(--ivory);
+  padding: 3rem 1.5rem 4rem;
+}
+
+.auth-form-container {
+  background-color: #ffffff;
+  padding: 3rem 2.8rem;
+  border-radius: 28px;
+  box-shadow: var(--shadow-md);
+  width: 100%;
+  max-width: 460px;
+  border: 1px solid var(--line);
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-form-container::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 4px;
+  background: linear-gradient(90deg, var(--navy), var(--white), var(--crimson));
+}
+
+.auth-title {
+  font-size: 2.5rem;
+  text-align: center;
+  margin-bottom: 0.4rem;
+  color: var(--navy);
+}
+
+.auth-subtitle {
+  text-align: center;
+  margin-bottom: 2.2rem;
+  color: var(--muted);
+}
+
+.input-group {
+  margin-bottom: 1.3rem;
+  position: relative;
+}
+
+.input-group label {
+  display: block;
+  font-weight: 600;
+  font-size: 0.78rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-bottom: 0.5rem;
+  color: var(--navy);
+}
+
+.input-group input {
+  width: 100%;
+  padding: 13px 16px;
+  border-radius: 14px;
+  border: 1px solid var(--line);
+  font-size: 1rem;
+  background: var(--ivory);
+  color: var(--ink);
+  transition: border-color var(--transition), box-shadow var(--transition), background var(--transition);
+}
+
+.input-group input:focus {
+  outline: none;
+  background: #ffffff;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 4px rgba(26, 79, 148, 0.12);
+}
+
+.input-group input.is-invalid {
+  border-color: var(--crimson);
+}
+
+.error-message {
+  color: var(--crimson);
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-top: 0.5rem;
+}
+
+.auth-error {
+  background-color: #F8D7DA;
+  color: #721C24;
+  border: 1px solid #F5C6CB;
+  padding: 1rem;
+  border-radius: 8px;
+  text-align: center;
+  margin-bottom: 1.5rem;
+}
+
+.auth-options {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 1.4rem;
+}
+
+.forgot-password {
+  font-size: 0.88rem;
+}
+
+.auth-button {
+  width: 100%;
+  padding: 14px;
+}
+
+.auth-redirect {
+  text-align: center;
+  margin-top: 1.8rem;
+  font-size: 0.95rem;
+  color: var(--muted);
+}
+
+.auth-redirect a {
+  font-weight: 700;
+}

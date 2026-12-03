@@ -1,0 +1,108 @@
+.item-card-link {
+  text-decoration: none;
+  color: inherit;
+  display: block;
+  height: 100%;
+}
+
+.item-card-link:hover {
+  color: inherit;
+}
+
+.item-card {
+  background: var(--white);
+  border-radius: 22px;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  border: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  transition: transform var(--transition), box-shadow var(--transition);
+}
+
+.item-card:hover {
+  transform: translateY(-6px);
+  box-shadow: var(--shadow-md);
+}
+
+.item-image-container {
+  position: relative;
+  width: 100%;
+  height: 200px; /* Fixed height for all images */
+  overflow: hidden;
+  border-radius: 8px 8px 0 0;
+}
+
+.item-image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover; /* This makes the image cover the container without distortion */
+  transition: transform 0.3s ease;
+}
+
+.item-card:hover .item-image {
+  transform: scale(1.05);
+}
+
+.item-availability {
+  position: absolute;
+  top: 14px;
+  right: 14px;
+  padding: 6px 12px;
+  border-radius: 999px;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--white);
+  backdrop-filter: blur(8px);
+}
+
+.item-availability.hcdc-only {
+  background: rgba(13, 35, 64, 0.88);
+}
+
+.item-availability.community {
+  background: rgba(179, 27, 52, 0.9);
+}
+
+.item-info {
+  padding: 1.3rem 1.3rem 1.4rem;
+  display: flex;
+  flex-direction: column;
+  flex-grow: 1;
+}
+
+.item-title {
+  font-size: 1.4rem;
+  margin-bottom: 0.25rem;
+}
+
+.item-category {
+  font-size: 0.75rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--blue);
+  margin-bottom: 0.8rem;
+}
+
+.item-description {
+  font-size: 0.94rem;
+  flex-grow: 1;
+  margin-bottom: 1rem;
+}
+
+.item-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  border-top: 1px solid var(--line);
+  padding-top: 1rem;
+  margin-top: auto;
+}
+
+.item-condition {
+  font-size: 0.85rem;
+  color: var(--navy);
+}
