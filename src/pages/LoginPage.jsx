@@ -34,7 +34,11 @@ const LoginPage = () => {
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length === 0) {
-      await login(formData.email, formData.password);
+      try {
+        await login(formData.email, formData.password);
+      } catch {
+        // The authentication error is displayed from AuthContext.
+      }
     }
   };
 

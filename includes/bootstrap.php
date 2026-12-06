@@ -13,7 +13,9 @@ error_reporting(E_ALL);
 require_once __DIR__ . '/response.php';
 require_once __DIR__ . '/database.php';
 require_once __DIR__ . '/auth.php';
+require_once __DIR__ . '/auth_service.php';
 require_once __DIR__ . '/item_service.php';
+require_once __DIR__ . '/request_service.php';
 
 set_exception_handler(static function (Throwable $exception): void {
     error_log('[rekindle] ' . $exception);
@@ -35,6 +37,8 @@ if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'OPTIONS') {
 }
 
 if (session_status() !== PHP_SESSION_ACTIVE) {
+    ini_set('session.use_strict_mode', '1');
+    ini_set('session.use_only_cookies', '1');
     $https = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
         || ((string) ($_SERVER['SERVER_PORT'] ?? '') === '443');
     session_set_cookie_params([

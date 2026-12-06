@@ -1,20 +1,38 @@
-import React, { useState, useMemo } from 'react';
-import { dummyItems } from '../dummy-data'; // Import from our new central file
+import React, { useEffect, useState } from 'react';
+import { apiRequest, normalizeItem } from '../api';
 import ItemCard from '../components/ItemCard';
+import { ItemGridSkeleton } from '../components/Skeletons';
 import './ItemBrowsingPage.css';
 
-const categories = ["All", "Books", "School Supplies", "Clothes", "Bags", "Electronics", "Other"];
+const categories = ["All", "Books", "School Supplies", "Clothing", "Bags", "Household Items", "Electronics", "Other"];
 
 const ItemBrowsingPage = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
+  const [items, setItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
 
-  const filteredItems = useMemo(() => {
-    return dummyItems.filter(item => {
-      const matchesCategory = selectedCategory === 'All' || item.category === selectedCategory;
-      const matchesSearch = (item.title || item.name || '').toLowerCase().includes(searchTerm.toLowerCase());
-      return matchesCategory && matchesSearch;
-    });
+  useEffect(() => {
+    let active = true;
+    const query = new URLSearchParams();
+    if (selectedCategory !== 'All') query.set('category', selectedCategory);
+    if (searchTerm.trim()) query.set('q', searchTerm.trim());
+
+    setLoading(true);
+    setError('');
+    apiRequest(`/api/items/list.php${query.size ? `?${query}` : ''}`)
+      .then(({ items: listedItems }) => {
+        if (active) setItems(listedItems.map(normalizeItem));
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+
+    return () => { active = false; };
   }, [searchTerm, selectedCategory]);
 
   return (
@@ -47,9 +65,13 @@ const ItemBrowsingPage = () => {
           </div>
         </div>
 
-        {filteredItems.length > 0 ? (
+        {loading ? (
+          <ItemGridSkeleton />
+        ) : error ? (
+          <p className="status-message" role="alert">{error}</p>
+        ) : items.length > 0 ? (
           <div className="items-grid">
-            {filteredItems.map(item => (
+            {items.map(item => (
               <ItemCard key={item.id} item={item} />
             ))}
           </div>

@@ -1,41 +1,38 @@
-import React, { createContext, useState, useContext } from 'react';
+import React, { createContext, useState, useContext, useEffect, useCallback } from 'react';
+import { apiRequest } from '../api';
 
 const AuthContext = createContext(null);
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // --- We are modifying this function for demonstration ---
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/auth/session.php')
+      .then(({ user: sessionUser }) => {
+        if (active) setUser(sessionUser);
+      })
+      .catch((err) => {
+        if (active) setError(err.message);
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => { active = false; };
+  }, []);
+
   const login = async (email, password) => {
     setLoading(true);
     setError(null);
-    console.log("Attempting login for:", email);
-
-    // Simulate a network delay
-    await new Promise(resolve => setTimeout(resolve, 500));
-
-    // This is a FAKE login logic for demonstration.
-    // In a real app, this would be a fetch() call.
     try {
-      // Check for a specific "student" email
-      if (email.endsWith('@hcdc.edu.ph')) {
-        setUser({
-          fullName: 'Test Student',
-          email: email,
-          type: 'Student' // Assign Student type
-        });
-      } else if (email && password) {
-        // Any other valid login is a "Community" member
-        setUser({
-          fullName: 'Test Community Member',
-          email: email,
-          type: 'Community' // Assign Community type
-        });
-      } else {
-        throw new Error("Invalid email or password.");
-      }
+      const { user: loggedInUser } = await apiRequest('/api/auth/login.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password }),
+      });
+      setUser(loggedInUser);
     } catch (err) {
       setError(err.message);
       throw err;
@@ -44,25 +41,56 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
-  // The register function will now log in the user as a Community member by default
   const register = async (fullName, email, password) => {
     setLoading(true);
     setError(null);
-    console.log("Registering and logging in:", email);
-    await new Promise(resolve => setTimeout(resolve, 500));
-    setUser({
-      fullName: fullName,
-      email: email,
-      type: 'Community'
+    try {
+      const { user: registeredUser } = await apiRequest('/api/auth/register.php', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ fullName, email, password }),
+      });
+      setUser(registeredUser);
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const logout = async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      await apiRequest('/api/auth/logout.php', { method: 'POST' });
+      setUser(null);
+    } catch (err) {
+      setError(err.message);
+      throw err;
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const refreshProfile = useCallback(async () => {
+    const { user: profile } = await apiRequest('/api/auth/profile.php');
+    setUser(profile);
+    return profile;
+  }, []);
+
+  const updateProfile = useCallback(async (profile) => {
+    setError(null);
+    const { user: updatedUser } = await apiRequest('/api/auth/profile.php', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(profile),
     });
-    setLoading(false);
-  };
+    setUser(updatedUser);
+    return updatedUser;
+  }, []);
 
-  const logout = () => {
-    setUser(null);
-  };
-
-  const value = { user, loading, error, login, register, logout };
+  const value = { user, loading, error, login, register, logout, refreshProfile, updateProfile };
 
   return (
     <AuthContext.Provider value={value}>

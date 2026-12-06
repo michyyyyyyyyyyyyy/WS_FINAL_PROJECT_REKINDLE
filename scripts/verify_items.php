@@ -82,6 +82,15 @@ function apiRequest(string $base, string $method, string $path, ?string $cookie 
     ];
 }
 
+function responseCookie(array $response): ?string
+{
+    if (preg_match('/Set-Cookie:\s*([^;\r\n]+)/i', $response['headers'], $matches) !== 1) {
+        return null;
+    }
+
+    return trim($matches[1]);
+}
+
 function writePng(string $path): void
 {
     $png = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==');
@@ -107,7 +116,6 @@ function itemRow(int $id): ?array
 try {
     rekindleMigrate();
     rekindleMigrate();
-    check('migration can run twice', true);
 
     $insert = db()->prepare(
         'INSERT INTO users (full_name, email, password_hash, user_type)
@@ -145,6 +153,8 @@ try {
     session_write_close();
     $outsiderCookie = session_name() . '=' . session_id();
 
+    check('migration can run twice', true);
+
     $log = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'rekindle-item-api-verify.log';
     $server = proc_open(
         [PHP_BINARY, '-S', '127.0.0.1:8099', $root . DIRECTORY_SEPARATOR . 'scripts' . DIRECTORY_SEPARATOR . 'dev-router.php'],
@@ -175,6 +185,175 @@ try {
         throw new RuntimeException('API server was not reachable.');
     }
 
+    $authEmail = "itemtest.auth.{$token}@hcdc.edu.ph";
+    $authPassword = 'Test-Password-' . $token;
+    $registered = apiRequest($base, 'POST', '/api/auth/register.php', null, [], [], json_encode([
+        'fullName' => 'Item Test Auth',
+        'email' => $authEmail,
+        'password' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    $authUserId = (int) ($registered['json']['data']['user']['id'] ?? 0);
+    if ($authUserId > 0) {
+        $userIds[] = $authUserId;
+    }
+    $registeredCookie = responseCookie($registered);
+    check(
+        'registration creates and signs in a database user',
+        $registered['status'] === 201
+            && $authUserId > 0
+            && ($registered['json']['data']['user']['type'] ?? '') === 'Student'
+            && $registeredCookie !== null,
+        (string) $registered['body']
+    );
+    $invalidRegistration = apiRequest($base, 'POST', '/api/auth/register.php', null, [], [], json_encode([
+        'fullName' => ['invalid'],
+        'email' => 'not-an-email',
+        'password' => 'short',
+    ], JSON_THROW_ON_ERROR));
+    check(
+        'registration rejects malformed field types and values',
+        $invalidRegistration['status'] === 400
+            && isset($invalidRegistration['json']['errors']['fullName'])
+            && isset($invalidRegistration['json']['errors']['email'])
+            && isset($invalidRegistration['json']['errors']['password']),
+        (string) $invalidRegistration['body']
+    );
+    $spoofedTypeRegistration = apiRequest($base, 'POST', '/api/auth/register.php', null, [], [], json_encode([
+        'fullName' => 'Community Type Test',
+        'email' => "itemtest.community-type.{$token}@example.com",
+        'password' => $authPassword,
+        'type' => 'Student',
+    ], JSON_THROW_ON_ERROR));
+    $spoofedTypeUser = $spoofedTypeRegistration['json']['data']['user'] ?? [];
+    if (isset($spoofedTypeUser['id'])) {
+        $userIds[] = (int) $spoofedTypeUser['id'];
+    }
+    check(
+        'registration assigns account type from validated email',
+        $spoofedTypeRegistration['status'] === 201
+            && ($spoofedTypeUser['type'] ?? '') === 'Community',
+        (string) $spoofedTypeRegistration['body']
+    );
+    $unauthenticatedProfile = apiRequest($base, 'GET', '/api/auth/profile.php');
+    check('profile endpoint rejects unauthenticated access', $unauthenticatedProfile['status'] === 401, (string) $unauthenticatedProfile['body']);
+    $authSession = apiRequest($base, 'GET', '/api/auth/session.php', $registeredCookie);
+    check(
+        'session endpoint restores the authenticated user',
+        $authSession['status'] === 200
+            && ($authSession['json']['data']['user']['email'] ?? '') === $authEmail,
+        (string) $authSession['body']
+    );
+    $duplicate = apiRequest($base, 'POST', '/api/auth/register.php', null, [], [], json_encode([
+        'fullName' => 'Duplicate Test',
+        'email' => $authEmail,
+        'password' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    check('registration rejects duplicate email addresses', $duplicate['status'] === 409, (string) $duplicate['body']);
+    $badLogin = apiRequest($base, 'POST', '/api/auth/login.php', null, [], [], json_encode([
+        'email' => $authEmail,
+        'password' => 'incorrect password',
+    ], JSON_THROW_ON_ERROR));
+    check('login rejects an incorrect password', $badLogin['status'] === 401, (string) $badLogin['body']);
+    $login = apiRequest($base, 'POST', '/api/auth/login.php', null, [], [], json_encode([
+        'email' => $authEmail,
+        'password' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    $loginCookie = responseCookie($login);
+    check('login verifies the stored password hash', $login['status'] === 200 && $loginCookie !== null, (string) $login['body']);
+    $profile = apiRequest($base, 'GET', '/api/auth/profile.php', $loginCookie);
+    check(
+        'profile returns account details without password data',
+        $profile['status'] === 200
+            && ($profile['json']['data']['user']['type'] ?? '') === 'Student'
+            && !array_key_exists('password_hash', $profile['json']['data']['user'] ?? []),
+        (string) $profile['body']
+    );
+    $typeChange = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => 'Item Test Auth',
+        'email' => "itemtest.profile.{$token}@example.com",
+        'currentPassword' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    check('profile updates cannot change account type', $typeChange['status'] === 400, (string) $typeChange['body']);
+    $missingCurrentPassword = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => 'Item Test Auth',
+        'email' => "itemtest.profile.{$token}@hcdc.edu.ph",
+    ], JSON_THROW_ON_ERROR));
+    check('email changes require the current password', $missingCurrentPassword['status'] === 400, (string) $missingCurrentPassword['body']);
+    $duplicateProfileEmail = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => 'Item Test Auth',
+        'email' => $studentEmail,
+        'currentPassword' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    check('profile rejects an email already used by another account', $duplicateProfileEmail['status'] === 409, (string) $duplicateProfileEmail['body']);
+    $previousLoginCookie = $loginCookie;
+    $nameUpdate = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => "Updated Auth {$token}",
+        'email' => $authEmail,
+    ], JSON_THROW_ON_ERROR));
+    $loginCookie = responseCookie($nameUpdate) ?? $loginCookie;
+    check(
+        'profile updates rotate the PHP session',
+        $nameUpdate['status'] === 200 && $loginCookie !== $previousLoginCookie,
+        (string) $nameUpdate['body']
+    );
+    check(
+        'profile allows a validated name update',
+        $nameUpdate['status'] === 200
+            && ($nameUpdate['json']['data']['user']['fullName'] ?? '') === "Updated Auth {$token}",
+        (string) $nameUpdate['body']
+    );
+    $emailUpdate = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => "Updated Auth {$token}",
+        'email' => "itemtest.profile.{$token}@hcdc.edu.ph",
+        'currentPassword' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    $loginCookie = responseCookie($emailUpdate) ?? $loginCookie;
+    $updatedEmail = "itemtest.profile.{$token}@hcdc.edu.ph";
+    check(
+        'profile changes email within the existing account type',
+        $emailUpdate['status'] === 200
+            && ($emailUpdate['json']['data']['user']['email'] ?? '') === $updatedEmail,
+        (string) $emailUpdate['body']
+    );
+    $mismatchedPassword = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => "Updated Auth {$token}",
+        'email' => $updatedEmail,
+        'currentPassword' => $authPassword,
+        'newPassword' => 'New-Test-Password-' . $token,
+        'confirmPassword' => 'different-password',
+    ], JSON_THROW_ON_ERROR));
+    check('profile rejects mismatched password confirmation', $mismatchedPassword['status'] === 400, (string) $mismatchedPassword['body']);
+    $newPassword = 'New-Test-Password-' . $token;
+    $passwordUpdate = apiRequest($base, 'PUT', '/api/auth/profile.php', $loginCookie, [], [], json_encode([
+        'fullName' => "Updated Auth {$token}",
+        'email' => $updatedEmail,
+        'currentPassword' => $authPassword,
+        'newPassword' => $newPassword,
+        'confirmPassword' => $newPassword,
+    ], JSON_THROW_ON_ERROR));
+    $loginCookie = responseCookie($passwordUpdate) ?? $loginCookie;
+    check('profile securely changes the password', $passwordUpdate['status'] === 200, (string) $passwordUpdate['body']);
+    $oldPasswordLogin = apiRequest($base, 'POST', '/api/auth/login.php', null, [], [], json_encode([
+        'email' => $updatedEmail,
+        'password' => $authPassword,
+    ], JSON_THROW_ON_ERROR));
+    $newPasswordLogin = apiRequest($base, 'POST', '/api/auth/login.php', null, [], [], json_encode([
+        'email' => $updatedEmail,
+        'password' => $newPassword,
+    ], JSON_THROW_ON_ERROR));
+    check('updated password replaces the previous password', $oldPasswordLogin['status'] === 401 && $newPasswordLogin['status'] === 200, (string) $oldPasswordLogin['body']);
+    $loginCookie = responseCookie($newPasswordLogin) ?? $loginCookie;
+    $logout = apiRequest($base, 'POST', '/api/auth/logout.php', $loginCookie);
+    $loggedOutSession = apiRequest($base, 'GET', '/api/auth/session.php', $loginCookie);
+    check(
+        'logout destroys the PHP session',
+        $logout['status'] === 200
+            && $loggedOutSession['status'] === 200
+            && array_key_exists('user', $loggedOutSession['json']['data'] ?? [])
+            && $loggedOutSession['json']['data']['user'] === null,
+        (string) ($logout['body'] . $loggedOutSession['body'])
+    );
+
     $png = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'rekindle-item.png';
     $pngTwo = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'rekindle-item-2.png';
     $badFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'rekindle-item.txt';
@@ -194,7 +373,7 @@ try {
     $injectedTitle = "O'Brien Book'); DROP TABLE items; --";
 
     $anonymous = apiRequest($base, 'GET', '/api/items/list.php');
-    check('anonymous list is rejected', $anonymous['status'] === 401 && ($anonymous['json']['success'] ?? null) === false, (string) $anonymous['body']);
+    check('anonymous list is available', $anonymous['status'] === 200 && ($anonymous['json']['success'] ?? null) === true, (string) $anonymous['body']);
     check('anonymous list returns JSON', str_contains(strtolower($anonymous['headers']), 'application/json'));
 
     $wrongMethod = apiRequest($base, 'GET', '/api/items/create.php', $studentCookie);
@@ -312,6 +491,18 @@ try {
         (string) $studentList['body']
     );
 
+    $anonymousList = apiRequest($base, 'GET', '/api/items/list.php');
+    $anonymousIds = array_map('intval', array_column($anonymousList['json']['data']['items'] ?? [], 'id'));
+    check(
+        'anonymous list shows community items but hides HCDC-only items',
+        $anonymousList['status'] === 200
+            && in_array($openId, $anonymousIds, true)
+            && in_array($communityOpenId, $anonymousIds, true)
+            && !in_array($hcdcId, $anonymousIds, true)
+            && !in_array($communityPrivateId, $anonymousIds, true),
+        (string) $anonymousList['body']
+    );
+
     $outsiderList = apiRequest($base, 'GET', '/api/items/list.php', $outsiderCookie);
     $outsiderIds = array_map('intval', array_column($outsiderList['json']['data']['items'] ?? [], 'id'));
     check(
@@ -336,6 +527,8 @@ try {
 
     $hiddenDetails = apiRequest($base, 'GET', '/api/items/details.php?id=' . $hcdcId, $outsiderCookie);
     check('community member cannot open an HCDC listing', $hiddenDetails['status'] === 404 && ($hiddenDetails['json']['success'] ?? null) === false, (string) $hiddenDetails['body']);
+    $anonymousDetails = apiRequest($base, 'GET', '/api/items/details.php?id=' . $hcdcId);
+    check('anonymous visitor cannot open an HCDC listing', $anonymousDetails['status'] === 404, (string) $anonymousDetails['body']);
 
     $visibleDetails = apiRequest($base, 'GET', '/api/items/details.php?id=' . $hcdcId, $studentCookie);
     check(
@@ -348,6 +541,8 @@ try {
 
     $hiddenPhoto = apiRequest($base, 'GET', '/api/items/photo.php?id=' . $hcdcId, $outsiderCookie);
     check('community member cannot download an HCDC photo', $hiddenPhoto['status'] === 404, (string) $hiddenPhoto['body']);
+    $anonymousPhoto = apiRequest($base, 'GET', '/api/items/photo.php?id=' . $hcdcId);
+    check('anonymous visitor cannot download an HCDC photo', $anonymousPhoto['status'] === 404, (string) $anonymousPhoto['body']);
 
     $visiblePhoto = apiRequest($base, 'GET', '/api/items/photo.php?id=' . $hcdcId, $studentCookie);
     check(
@@ -408,15 +603,26 @@ try {
     ], ['photo' => ['path' => $pngTwo, 'type' => 'image/png', 'name' => 'replacement.png']]);
     $replacedRow = itemRow($hcdcId);
     $newPath = (string) ($replacedRow['photo_path'] ?? '');
+    $originalFullPath = REKINDLE_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $originalPath);
+    $newFullPath = REKINDLE_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $newPath);
+    clearstatcache(true, $originalFullPath);
+    clearstatcache(true, $newFullPath);
     check(
         'owner can replace the photo and the old file is removed',
         $replaced['status'] === 200
             && $newPath !== ''
             && $newPath !== $originalPath
-            && !is_file(REKINDLE_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $originalPath))
-            && is_file(REKINDLE_ROOT . DIRECTORY_SEPARATOR . str_replace('/', DIRECTORY_SEPARATOR, $newPath))
+        && !is_file($originalFullPath)
+        && is_file($newFullPath)
             && ($replacedRow['item_condition'] ?? '') === 'New',
-        (string) $replaced['body']
+        json_encode([
+            'response' => $replaced['body'],
+            'original_photo' => $originalPath,
+            'new_photo' => $newPath,
+        'old_file_exists' => is_file($originalFullPath),
+        'new_file_exists' => is_file($newFullPath),
+            'condition' => $replacedRow['item_condition'] ?? null,
+        ], JSON_UNESCAPED_SLASHES)
     );
 
     $status = apiRequest($base, 'PATCH', '/api/items/update-status.php', $studentCookie, [], [], json_encode([

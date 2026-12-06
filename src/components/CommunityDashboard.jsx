@@ -1,12 +1,21 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { dummyItems } from '../dummy-data';
+import { apiRequest, normalizeItem } from '../api';
 import ItemCard from './ItemCard';
-import '../pages/Dashboard.css'; // This path is correct
+import { ItemGridSkeleton } from './Skeletons';
+import '../pages/Dashboard.css';
 
 const CommunityDashboard = ({ user }) => {
-  // For now, we'll just show items shared by the user "John Smith"
-  const myItems = dummyItems.filter(item => item.owner === 'John Smith');
+  const [myItems, setMyItems] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    apiRequest('/api/items/my-items.php')
+      .then(({ items }) => setMyItems(items.map(normalizeItem)))
+      .catch((err) => setError(err.message))
+      .finally(() => setLoading(false));
+  }, []);
 
   return (
     <>
@@ -16,7 +25,11 @@ const CommunityDashboard = ({ user }) => {
       </div>
       <div className="dashboard-section">
         <h2>Your Shared Items</h2>
-        {myItems.length > 0 ? (
+        {loading ? (
+          <ItemGridSkeleton count={3} label="Loading your items" />
+        ) : error ? (
+          <p className="no-items-message" role="alert">{error}</p>
+        ) : myItems.length > 0 ? (
           <div className="dashboard-item-list">
             {myItems.map(item => <ItemCard key={item.id} item={item} />)}
           </div>

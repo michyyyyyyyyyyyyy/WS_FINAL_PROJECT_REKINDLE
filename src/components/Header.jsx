@@ -5,7 +5,7 @@ import './Header.css';
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
-  const { user, logout } = useAuth();
+  const { user, logout, error } = useAuth();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -32,8 +32,9 @@ const Header = () => {
         <div className="header-actions">
           {user ? (
             <>
+              <NavLink to="/profile" className="btn btn-secondary">MY PROFILE</NavLink>
               <NavLink to="/dashboard" className="btn btn-secondary">DASHBOARD</NavLink>
-              <button onClick={logout} className="btn btn-primary">LOGOUT</button>
+              <button onClick={() => logout().catch(() => {})} className="btn btn-primary">LOGOUT</button>
             </>
           ) : (
             <>
@@ -43,6 +44,7 @@ const Header = () => {
           )}
         </div>
       </div>
+      {error && <p className="error-message" role="alert">{error}</p>}
     </header>
   );
 };

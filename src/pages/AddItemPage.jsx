@@ -1,16 +1,21 @@
 import React, { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { apiRequest, toFormData } from '../api';
 import './AddItemPage.css';
 
 const AddItemPage = () => {
+  const navigate = useNavigate();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
     category: '',
     condition: '',
-    availability: 'community',
+    visibility: 'community',
     image: null,
   });
   const [errors, setErrors] = useState({});
+  const [submitting, setSubmitting] = useState(false);
+  const [submitError, setSubmitError] = useState('');
 
   const validate = () => {
     const newErrors = {};
@@ -18,7 +23,6 @@ const AddItemPage = () => {
     if (!formData.description) newErrors.description = 'Description is required.';
     if (!formData.category) newErrors.category = 'Please select a category.';
     if (!formData.condition) newErrors.condition = 'Please select the item condition.';
-    // A check for the image can also be added, e.g., if (!formData.image) ...
     return newErrors;
   };
 
@@ -35,14 +39,33 @@ const AddItemPage = () => {
     setFormData({ ...formData, image: e.target.files[0] });
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     const validationErrors = validate();
     setErrors(validationErrors);
+    setSubmitError('');
 
     if (Object.keys(validationErrors).length === 0) {
-      console.log('Form is valid, submitting item...', formData);
-      // This is where we will later add the fetch() call to the backend
+      setSubmitting(true);
+      try {
+        const { item } = await apiRequest('/api/items/create.php', {
+          method: 'POST',
+          body: toFormData({
+            title: formData.title,
+            description: formData.description,
+            category: formData.category,
+            condition: formData.condition,
+            visibility: formData.visibility,
+            photo: formData.image,
+          }),
+        });
+        navigate(`/item/${item.id}`);
+      } catch (err) {
+        setSubmitError(err.message);
+        setErrors(err.errors || {});
+      } finally {
+        setSubmitting(false);
+      }
     }
   };
 
@@ -95,8 +118,9 @@ const AddItemPage = () => {
                 <option value="" disabled>Select a category</option>
                 <option value="Books">Books</option>
                 <option value="School Supplies">School Supplies</option>
-                <option value="Clothes">Clothes</option>
+                <option value="Clothing">Clothing</option>
                 <option value="Bags">Bags</option>
+                <option value="Household Items">Household Items</option>
                 <option value="Electronics">Electronics</option>
                 <option value="Other">Other</option>
               </select>
@@ -113,10 +137,9 @@ const AddItemPage = () => {
               >
                 <option value="" disabled>Select the item's condition</option>
                 <option value="New">New</option>
-                <option value="Used - Like New">Used - Like New</option>
-                <option value="Used - Very Good">Used - Very Good</option>
-                <option value="Used - Good">Used - Good</option>
-                <option value="Used - Acceptable">Used - Acceptable</option>
+                <option value="Like New">Like New</option>
+                <option value="Good">Good</option>
+                <option value="Fair">Fair</option>
               </select>
               {errors.condition && <p className="error-message">{errors.condition}</p>}
             </div>
@@ -124,14 +147,14 @@ const AddItemPage = () => {
 
           <div className="form-section">
             <div className="input-group">
-              <label>Item Availability</label>
+              <label>Who can see this item?</label>
               <div className="radio-group">
                 <label>
-                  <input type="radio" name="availability" value="community" checked={formData.availability === 'community'} onChange={handleChange} />
+                  <input type="radio" name="visibility" value="community" checked={formData.visibility === 'community'} onChange={handleChange} />
                   Community (Everyone)
                 </label>
                 <label>
-                  <input type="radio" name="availability" value="hcdc" checked={formData.availability === 'hcdc'} onChange={handleChange} />
+                  <input type="radio" name="visibility" value="hcdc_students" checked={formData.visibility === 'hcdc_students'} onChange={handleChange} />
                   HCDC Students Only
                 </label>
               </div>
@@ -139,12 +162,16 @@ const AddItemPage = () => {
 
             <div className="input-group">
               <label htmlFor="image">Upload Image</label>
-              <input type="file" id="image" accept="image/*" onChange={handleFileChange} />
+              <input type="file" id="image" accept="image/jpeg,image/png,image/gif,image/webp" onChange={handleFileChange} />
+              {errors.photo && <p className="error-message">{errors.photo}</p>}
             </div>
           </div>
 
           <div className="form-actions">
-            <button type="submit" className="btn btn-primary">Submit Item</button>
+            {submitError && <p className="error-message" role="alert">{submitError}</p>}
+            <button type="submit" className="btn btn-primary" disabled={submitting}>
+              {submitting ? 'Submitting...' : 'Submit Item'}
+            </button>
           </div>
         </form>
       </div>

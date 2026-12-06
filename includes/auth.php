@@ -18,9 +18,19 @@ declare(strict_types=1);
  */
 function requireUser(): array
 {
+    $user = currentUser();
+    if ($user === null) {
+        jsonFail(401, 'Authentication required.');
+    }
+
+    return $user;
+}
+
+function currentUser(): ?array
+{
     $id = sessionUserId();
     if ($id === null) {
-        jsonFail(401, 'Authentication required.');
+        return null;
     }
 
     try {
@@ -39,7 +49,8 @@ function requireUser(): array
     }
 
     if ($row === false) {
-        jsonFail(401, 'Authentication required.');
+        unset($_SESSION['user'], $_SESSION['user_id']);
+        return null;
     }
 
     $email = strtolower(trim((string) $row['email']));

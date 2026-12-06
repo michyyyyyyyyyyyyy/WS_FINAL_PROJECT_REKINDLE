@@ -7,8 +7,8 @@ const ItemCard = ({ item }) => {
     <Link to={`/item/${item.id}`} className="item-card-link">
       <div className="item-card">
         <div className="item-image-container">
-          <img src={item.imageUrl} alt={item.title || item.name} className="item-image" />
-          <span className="item-status">Available</span>
+          {item.imageUrl && <img src={item.imageUrl} alt={item.title || item.name} className="item-image" />}
+          <span className="item-availability">{item.availability || 'Available'}</span>
         </div>
         <div className="item-info">
           <h3 className="item-title">{item.title || item.name}</h3>

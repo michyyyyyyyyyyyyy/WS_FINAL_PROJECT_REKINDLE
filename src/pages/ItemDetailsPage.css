@@ -73,6 +73,15 @@
   margin-top: 20px;
 }
 
+.item-details-image {
+  display: block;
+  width: 100%;
+  max-height: 480px;
+  margin: 24px 0;
+  border-radius: 12px;
+  object-fit: contain;
+}
+
 .item-details-actions {
   margin-top: 30px;
   display: flex;

@@ -27,7 +27,9 @@ const RegisterPage = () => {
     if (!formData.email) newErrors.email = 'Email is required.';
     else if (!/\S+@\S+\.\S+/.test(formData.email)) newErrors.email = 'Email address is invalid.';
     if (!formData.password) newErrors.password = 'Password is required.';
-    else if (formData.password.length < 8) newErrors.password = 'Password must be at least 8 characters long.';
+    else if (formData.password.length < 8 || new TextEncoder().encode(formData.password).length > 72) {
+      newErrors.password = 'Password must be between 8 and 72 characters.';
+    }
     if (formData.password !== formData.confirmPassword) newErrors.confirmPassword = 'Passwords do not match.';
     return newErrors;
   };
@@ -42,7 +44,11 @@ const RegisterPage = () => {
     setErrors(validationErrors);
 
     if (Object.keys(validationErrors).length === 0) {
-      await register(formData.fullName, formData.email, formData.password);
+      try {
+        await register(formData.fullName, formData.email, formData.password);
+      } catch (error) {
+        setErrors(error.errors || {});
+      }
     }
   };
 
@@ -52,6 +58,7 @@ const RegisterPage = () => {
         <form className="auth-form" onSubmit={handleSubmit} noValidate>
           <h2 className="auth-title">Create Your Account</h2>
           <p className="auth-subtitle">Join the REKINDLE community today.</p>
+          <p className="auth-subtitle">HCDC student accounts use an @hcdc.edu.ph email. Other valid emails are registered as community accounts.</p>
 
           {authError && <p className="error-message auth-error">{authError}</p>}
           
@@ -88,7 +95,7 @@ const RegisterPage = () => {
             <input 
               type="password" 
               id="password" 
-              placeholder="Create a password (min. 8 characters)" 
+              placeholder="Create a password (8-72 characters)"
               value={formData.password}
               onChange={handleChange}
               className={errors.password ? 'is-invalid' : ''}

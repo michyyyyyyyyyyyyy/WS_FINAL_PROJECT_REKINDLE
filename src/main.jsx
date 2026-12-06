@@ -11,6 +11,7 @@ import ItemDetailsPage from './pages/ItemDetailsPage.jsx';
 import AddItemPage from './pages/AddItemPage.jsx';
 import EditItemPage from './pages/EditItemPage.jsx'; // Import the new page
 import DashboardPage from './pages/DashboardPage.jsx';
+import ProfilePage from './pages/ProfilePage.jsx';
 import './index.css';
 
 const router = createBrowserRouter([
@@ -26,6 +27,7 @@ const router = createBrowserRouter([
       { path: 'add-item', element: <AddItemPage /> },
       { path: 'edit-item/:itemId', element: <EditItemPage /> }, // Add the new route
       { path: 'dashboard', element: <DashboardPage /> },
+      { path: 'profile', element: <ProfilePage /> },
     ],
   },
 ]);

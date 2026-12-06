@@ -9,27 +9,32 @@ require_once REKINDLE_ROOT . '/config/database.php';
 require_once REKINDLE_ROOT . '/includes/database.php';
 
 /**
- * Apply the item-management schema.
+ * Apply every numbered schema migration in filename order.
  * This runner never drops tables or deletes existing rows.
  */
 function rekindleMigrate(): void
 {
-    $path = REKINDLE_ROOT . '/database/migrations/001_item_management.sql';
-    $sql = file_get_contents($path);
-    if ($sql === false) {
-        throw new RuntimeException('Migration file is missing.');
+    $paths = glob(REKINDLE_ROOT . '/database/migrations/*.sql');
+    if ($paths === false || $paths === []) {
+        throw new RuntimeException('No migration files were found.');
     }
+    sort($paths, SORT_STRING);
 
-    $withoutComments = preg_replace('/^\s*--.*$/m', '', $sql);
-    $statements = explode(';', $withoutComments ?? $sql);
     $pdo = rekindleServerPdo();
 
-    foreach ($statements as $statement) {
-        $statement = trim($statement);
-        if ($statement === '') {
-            continue;
+    foreach ($paths as $path) {
+        $sql = file_get_contents($path);
+        if ($sql === false) {
+            throw new RuntimeException('Migration file could not be read: ' . basename($path));
         }
-        $pdo->exec($statement);
+
+        $withoutComments = preg_replace('/^\s*--.*$/m', '', $sql);
+        foreach (explode(';', $withoutComments ?? $sql) as $statement) {
+            $statement = trim($statement);
+            if ($statement !== '') {
+                $pdo->exec($statement);
+            }
+        }
     }
 }
 

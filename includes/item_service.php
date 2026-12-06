@@ -156,7 +156,7 @@ function createItem(array $user, array $input, ?array $file): array
         return itemError(400, 'Unable to create item.', $parsed['errors']);
     }
 
-    $photo = storeItemPhoto($file, true);
+    $photo = storeItemPhoto($file, false);
     if (!$photo['ok']) {
         return itemError(400, 'Unable to create item.', ['photo' => $photo['message']]);
     }
@@ -321,6 +321,12 @@ function updateItem(array $user, array $input, ?array $file): array
     if ($parsed['errors'] !== []) {
         return itemError(400, 'Unable to update item.', $parsed['errors']);
     }
+    if (
+        (string) $existing['availability'] !== $parsed['fields']['availability']
+        && hasAcceptedItemRequest($pdo, $id)
+    ) {
+        return itemError(409, 'Update the accepted request before changing item availability.');
+    }
 
     $newPhoto = null;
     if (hasUploadedPhoto($file)) {
@@ -341,6 +347,24 @@ function updateItem(array $user, array $input, ?array $file): array
 
     try {
         $pdo->beginTransaction();
+        $lock = $pdo->prepare('SELECT user_id, availability FROM items WHERE id = :id FOR UPDATE');
+        $lock->bindValue(':id', $id, PDO::PARAM_INT);
+        $lock->execute();
+        $lockedItem = $lock->fetch();
+        if ($lockedItem === false || (int) $lockedItem['user_id'] !== (int) $user['id']) {
+            $pdo->rollBack();
+            removeStoredPhoto($newPhoto);
+            return itemError(404, 'Item not found.');
+        }
+        if (
+            (string) $lockedItem['availability'] !== $parsed['fields']['availability']
+            && hasAcceptedItemRequest($pdo, $id)
+        ) {
+            $pdo->rollBack();
+            removeStoredPhoto($newPhoto);
+            return itemError(409, 'Update the accepted request before changing item availability.');
+        }
+
         $statement = $pdo->prepare(
             'UPDATE items
              SET category_id = :category_id,
@@ -406,27 +430,49 @@ function updateItemAvailability(array $user, array $input): array
     }
 
     $pdo = db();
-    $existing = findItemById($pdo, $id);
-    if ($existing === null) {
-        return itemError(404, 'Item not found.');
-    }
-    if ((int) $existing['user_id'] !== (int) $user['id']) {
-        return itemError(403, 'You can only change availability for items you posted.');
-    }
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT user_id, availability FROM items WHERE id = :id FOR UPDATE');
+        $lock->bindValue(':id', $id, PDO::PARAM_INT);
+        $lock->execute();
+        $existing = $lock->fetch();
+        if ($existing === false) {
+            $pdo->rollBack();
+            return itemError(404, 'Item not found.');
+        }
+        if ((int) $existing['user_id'] !== (int) $user['id']) {
+            $pdo->rollBack();
+            return itemError(403, 'You can only change availability for items you posted.');
+        }
+        if (
+            (string) $existing['availability'] !== $availability
+            && hasAcceptedItemRequest($pdo, $id)
+        ) {
+            $pdo->rollBack();
+            return itemError(409, 'Update the accepted request before changing item availability.');
+        }
 
-    $statement = $pdo->prepare(
-        'UPDATE items
-         SET availability = :availability
-         WHERE id = :id AND user_id = :user_id'
-    );
-    $statement->bindValue(':availability', $availability);
-    $statement->bindValue(':id', $id, PDO::PARAM_INT);
-    $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
-    $statement->execute();
+        $statement = $pdo->prepare(
+            'UPDATE items
+             SET availability = :availability
+             WHERE id = :id AND user_id = :user_id'
+        );
+        $statement->bindValue(':availability', $availability);
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
+        $statement->execute();
 
-    $updated = findItemById($pdo, $id);
-    if ($updated === null || (string) $updated['availability'] !== $availability) {
-        return itemError(500, 'Unable to update availability.');
+        $updated = findItemById($pdo, $id);
+        if ($updated === null || (string) $updated['availability'] !== $availability) {
+            $pdo->rollBack();
+            return itemError(500, 'Unable to update availability.');
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
     }
 
     return ['ok' => true, 'item' => formatItem($updated, $user)];
@@ -440,21 +486,40 @@ function deleteItem(array $user, array $input): array
     }
 
     $pdo = db();
-    $existing = findItemById($pdo, $id);
-    if ($existing === null) {
-        return itemError(404, 'Item not found.');
-    }
-    if ((int) $existing['user_id'] !== (int) $user['id']) {
-        return itemError(403, 'You can only delete items you posted.');
-    }
+    $pdo->beginTransaction();
+    try {
+        $lock = $pdo->prepare('SELECT user_id, photo_path FROM items WHERE id = :id FOR UPDATE');
+        $lock->bindValue(':id', $id, PDO::PARAM_INT);
+        $lock->execute();
+        $existing = $lock->fetch();
+        if ($existing === false) {
+            $pdo->rollBack();
+            return itemError(404, 'Item not found.');
+        }
+        if ((int) $existing['user_id'] !== (int) $user['id']) {
+            $pdo->rollBack();
+            return itemError(403, 'You can only delete items you posted.');
+        }
+        if (hasItemRequestHistory($pdo, $id)) {
+            $pdo->rollBack();
+            return itemError(409, 'Items with request history cannot be deleted.');
+        }
 
-    $statement = $pdo->prepare('DELETE FROM items WHERE id = :id AND user_id = :user_id');
-    $statement->bindValue(':id', $id, PDO::PARAM_INT);
-    $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
-    $statement->execute();
+        $statement = $pdo->prepare('DELETE FROM items WHERE id = :id AND user_id = :user_id');
+        $statement->bindValue(':id', $id, PDO::PARAM_INT);
+        $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
+        $statement->execute();
 
-    if ($statement->rowCount() < 1) {
-        return itemError(403, 'You can only delete items you posted.');
+        if ($statement->rowCount() < 1) {
+            $pdo->rollBack();
+            return itemError(403, 'You can only delete items you posted.');
+        }
+        $pdo->commit();
+    } catch (Throwable $exception) {
+        if ($pdo->inTransaction()) {
+            $pdo->rollBack();
+        }
+        throw $exception;
     }
 
     if ($existing['photo_path'] !== null) {
@@ -462,6 +527,26 @@ function deleteItem(array $user, array $input): array
     }
 
     return ['ok' => true, 'id' => $id];
+}
+
+function hasItemRequestHistory(PDO $pdo, int $itemId): bool
+{
+    $statement = $pdo->prepare('SELECT 1 FROM item_requests WHERE item_id = :item_id LIMIT 1');
+    $statement->bindValue(':item_id', $itemId, PDO::PARAM_INT);
+    $statement->execute();
+
+    return $statement->fetchColumn() !== false;
+}
+
+function hasAcceptedItemRequest(PDO $pdo, int $itemId): bool
+{
+    $statement = $pdo->prepare(
+        'SELECT 1 FROM item_requests WHERE item_id = :item_id AND status = \'Accepted\' LIMIT 1'
+    );
+    $statement->bindValue(':item_id', $itemId, PDO::PARAM_INT);
+    $statement->execute();
+
+    return $statement->fetchColumn() !== false;
 }
 
 function streamItemPhoto(array $user, array $input): void

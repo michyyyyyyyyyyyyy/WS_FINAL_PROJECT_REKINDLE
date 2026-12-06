@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import StudentDashboard from '../components/StudentDashboard';
 import CommunityDashboard from '../components/CommunityDashboard';
+import RequestHistory from '../components/RequestHistory';
+import { DashboardSkeleton } from '../components/Skeletons';
 import './Dashboard.css'; // This line is correct, the error was elsewhere. Let's ensure all files are correct.
 
 const DashboardPage = () => {
@@ -18,8 +20,10 @@ const DashboardPage = () => {
 
   if (loading || !user) {
     return (
-      <div className="dashboard-page container">
-        <p>Loading user data...</p>
+      <div className="dashboard-page">
+        <div className="container">
+          <DashboardSkeleton />
+        </div>
       </div>
     );
   }
@@ -28,6 +32,7 @@ const DashboardPage = () => {
     <div className="dashboard-page">
       <div className="container">
         {user.type === 'Student' ? <StudentDashboard user={user} /> : <CommunityDashboard user={user} />}
+        <RequestHistory />
       </div>
     </div>
   );
