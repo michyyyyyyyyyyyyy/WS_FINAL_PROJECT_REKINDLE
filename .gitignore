@@ -1,0 +1,2 @@
+storage/item-photos/*
+!storage/item-photos/.gitkeep
