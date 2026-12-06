@@ -49,7 +49,7 @@ const LoginPage = () => {
           <h2 className="auth-title">Welcome Back!</h2>
           <p className="auth-subtitle">Log in to continue to REKINDLE.</p>
           
-          {authError && <p className="error-message auth-error">{authError}</p>}
+          {authError && <p className="error-message auth-error" role="alert">{authError}</p>}
 
           <div className="input-group">
             <label htmlFor="email">Email</label>

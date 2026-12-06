@@ -60,7 +60,7 @@ const RegisterPage = () => {
           <p className="auth-subtitle">Join the REKINDLE community today.</p>
           <p className="auth-subtitle">HCDC student accounts use an @hcdc.edu.ph email. Other valid emails are registered as community accounts.</p>
 
-          {authError && <p className="error-message auth-error">{authError}</p>}
+          {authError && <p className="error-message auth-error" role="alert">{authError}</p>}
           
           <div className="input-group">
             <label htmlFor="fullName">Full Name</label>

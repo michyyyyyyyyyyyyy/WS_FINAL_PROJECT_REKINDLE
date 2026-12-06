@@ -1,11 +1,12 @@
 import React, { useState, useEffect } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import './Header.css';
 
 const Header = () => {
   const [isScrolled, setIsScrolled] = useState(false);
   const { user, logout, error } = useAuth();
+  const { pathname } = useLocation();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -44,7 +45,9 @@ const Header = () => {
           )}
         </div>
       </div>
-      {error && <p className="error-message" role="alert">{error}</p>}
+      {error && pathname !== '/login' && pathname !== '/register' && (
+        <p className="error-message" role="alert">{error}</p>
+      )}
     </header>
   );
 };
