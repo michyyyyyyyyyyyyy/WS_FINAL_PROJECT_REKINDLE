@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { apiRequest, toFormData } from '../api';
+import { useAuth } from '../context/AuthContext';
 import './AddItemPage.css';
 
 const AddItemPage = () => {
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   const [formData, setFormData] = useState({
     title: '',
     description: '',
@@ -16,6 +18,12 @@ const AddItemPage = () => {
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState('');
+
+  useEffect(() => {
+    if (!authLoading && !user) {
+      navigate('/login', { replace: true });
+    }
+  }, [authLoading, user, navigate]);
 
   const validate = () => {
     const newErrors = {};
@@ -68,6 +76,13 @@ const AddItemPage = () => {
       }
     }
   };
+
+  if (authLoading) {
+    return <div className="add-item-page"><div className="container"><p role="status">Checking your account...</p></div></div>;
+  }
+  if (!user) {
+    return null;
+  }
 
   return (
     <div className="add-item-page">

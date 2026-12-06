@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { apiRequest, normalizeItem, toFormData } from '../api';
+import { useAuth } from '../context/AuthContext';
 import { ItemFormSkeleton } from '../components/Skeletons';
 import './AddItemPage.css';
 
 const EditItemPage = () => {
   const { itemId } = useParams();
   const navigate = useNavigate();
+  const { user, loading: authLoading } = useAuth();
   
   const [item, setItem] = useState(null);
   const [formData, setFormData] = useState({
@@ -25,6 +27,14 @@ const EditItemPage = () => {
 
   useEffect(() => {
     let active = true;
+    if (authLoading) {
+      return () => { active = false; };
+    }
+    if (!user) {
+      navigate('/login', { replace: true });
+      return () => { active = false; };
+    }
+
     apiRequest(`/api/items/details.php?id=${encodeURIComponent(itemId)}`)
       .then(({ item: foundItem }) => {
         if (!active) return;
@@ -46,7 +56,7 @@ const EditItemPage = () => {
         if (active) setLoading(false);
       });
     return () => { active = false; };
-  }, [itemId, navigate]);
+  }, [itemId, navigate, authLoading, user?.id]);
 
   const validate = () => {
     const newErrors = {};
@@ -91,6 +101,9 @@ const EditItemPage = () => {
     }
   };
 
+  if (authLoading || !user) {
+    return <div className="add-item-page"><p role="status">Checking your account...</p></div>;
+  }
   if (loading) {
     return <div className="add-item-page"><div className="container"><ItemFormSkeleton /></div></div>;
   }
