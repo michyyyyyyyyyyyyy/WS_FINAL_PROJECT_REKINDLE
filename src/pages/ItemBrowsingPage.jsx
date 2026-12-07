@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { apiRequest, normalizeItem } from '../api';
 import ItemCard from '../components/ItemCard';
 import { ItemGridSkeleton } from '../components/Skeletons';
+import { dummyItems } from '../dummy-data';
 import './ItemBrowsingPage.css';
 
 const categories = ["All", "Books", "School Supplies", "Clothing", "Bags", "Household Items", "Electronics", "Other"];
@@ -12,6 +13,7 @@ const ItemBrowsingPage = () => {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [fallbackNotice, setFallbackNotice] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -21,12 +23,34 @@ const ItemBrowsingPage = () => {
 
     setLoading(true);
     setError('');
+    setFallbackNotice('');
     apiRequest(`/api/items/list.php${query.size ? `?${query}` : ''}`)
       .then(({ items: listedItems }) => {
         if (active) setItems(listedItems.map(normalizeItem));
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (!active) return;
+        if (err.status && err.status < 500) {
+          setError(err.message);
+          return;
+        }
+
+        const search = searchTerm.trim().toLowerCase();
+        const fallbackItems = dummyItems
+          .map((item) => ({
+            ...item,
+            id: `sample-${item.id}`,
+            category: item.category === 'Clothes' ? 'Clothing' : item.category,
+            availability: 'Available',
+            is_dummy: true,
+          }))
+          .filter((item) => (
+            (selectedCategory === 'All' || item.category === selectedCategory)
+            && (!search || `${item.title} ${item.description}`.toLowerCase().includes(search))
+          ));
+
+        setItems(fallbackItems);
+        setFallbackNotice(`Live items are unavailable (${err.message}). Showing sample items.`);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -69,14 +93,19 @@ const ItemBrowsingPage = () => {
           <ItemGridSkeleton />
         ) : error ? (
           <p className="status-message" role="alert">{error}</p>
-        ) : items.length > 0 ? (
-          <div className="items-grid">
-            {items.map(item => (
-              <ItemCard key={item.id} item={item} />
-            ))}
-          </div>
         ) : (
-          <p className="status-message">No items match your current filters. Try a different search!</p>
+          <>
+            {fallbackNotice && <p className="status-message" role="status">{fallbackNotice}</p>}
+            {items.length > 0 ? (
+              <div className="items-grid">
+                {items.map(item => (
+                  <ItemCard key={item.id} item={item} />
+                ))}
+              </div>
+            ) : (
+              <p className="status-message">No items match your current filters. Try a different search!</p>
+            )}
+          </>
         )}
       </div>
     </div>

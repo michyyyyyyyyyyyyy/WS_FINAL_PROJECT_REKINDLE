@@ -1,6 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { apiRequest, normalizeItem } from '../api';
+import { dummyItems } from '../dummy-data';
 import { useAuth } from '../context/AuthContext';
 import { ItemDetailsSkeleton } from '../components/Skeletons';
 import './ItemDetailsPage.css';
@@ -18,12 +19,44 @@ const ItemDetailsPage = () => {
   useEffect(() => {
     let active = true;
     setLoading(true);
+    setItem(null);
+    setError('');
+    if (itemId.startsWith('sample-')) {
+      const sampleId = itemId.slice('sample-'.length);
+      const sampleItem = dummyItems.find((candidate) => String(candidate.id) === sampleId);
+      if (sampleItem) {
+        setItem({
+          ...sampleItem,
+          id: itemId,
+          category: sampleItem.category === 'Clothes' ? 'Clothing' : sampleItem.category,
+          availability: 'Available',
+          is_dummy: true,
+        });
+      } else {
+        setError('Sample item not found.');
+      }
+      setLoading(false);
+      return () => { active = false; };
+    }
+
     apiRequest(`/api/items/details.php?id=${encodeURIComponent(itemId)}`)
       .then(({ item: foundItem }) => {
         if (active) setItem(normalizeItem(foundItem));
       })
       .catch((err) => {
-        if (active) setError(err.message);
+        if (!active) return;
+        if (!err.status || err.status >= 500) {
+          const sampleItem = dummyItems.find((candidate) => String(candidate.id) === itemId);
+          if (sampleItem) {
+            setItem({
+              ...sampleItem,
+              availability: 'Available',
+              is_dummy: true,
+            });
+            return;
+          }
+        }
+        setError(err.message);
       })
       .finally(() => {
         if (active) setLoading(false);
@@ -83,8 +116,44 @@ const ItemDetailsPage = () => {
             </div>
             {item.imageUrl && <img src={item.imageUrl} alt={item.title} className="item-details-image" />}
             <p className="item-details-description">{item.description}</p>
+            <section className="item-contact-card" aria-labelledby="item-contact-heading">
+              <h2 id="item-contact-heading">Contact & Meetup</h2>
+              <dl>
+                <div>
+                  <dt>Owner</dt>
+                  <dd>{item.owner || 'Owner details unavailable'}</dd>
+                </div>
+                {item.meeting_place && (
+                  <div>
+                    <dt>Meeting place</dt>
+                    <dd>{item.meeting_place}</dd>
+                  </div>
+                )}
+                {item.contact_number && (
+                  <div>
+                    <dt>Contact number</dt>
+                    <dd><a href={`tel:${item.contact_number.replace(/[^\d+]/g, '')}`}>{item.contact_number}</a></dd>
+                  </div>
+                )}
+                {item.facebook_url && (
+                  <div>
+                    <dt>Facebook</dt>
+                    <dd>
+                      <a href={item.facebook_url} target="_blank" rel="noopener noreferrer">
+                        View owner profile
+                      </a>
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {!item.meeting_place && !item.contact_number && !item.facebook_url && (
+                <p>Contact details have not been added to this listing yet.</p>
+              )}
+            </section>
             <div className="item-details-actions">
-              {isOwner ? (
+              {item.is_dummy ? (
+                <p role="status">This is a sample item. Requests are unavailable.</p>
+              ) : isOwner ? (
                 <Link to={`/edit-item/${item.id}`} className="btn btn-secondary">EDIT ITEM</Link>
               ) : submittedRequest ? (
                 <p role="status">Your {submittedRequest.request_type.toLowerCase()} request is pending.</p>

@@ -12,6 +12,9 @@ const AddItemPage = () => {
     description: '',
     category: '',
     condition: '',
+    meeting_place: '',
+    contact_number: '',
+    facebook_url: '',
     visibility: 'community',
     image: null,
   });
@@ -31,6 +34,9 @@ const AddItemPage = () => {
     if (!formData.description) newErrors.description = 'Description is required.';
     if (!formData.category) newErrors.category = 'Please select a category.';
     if (!formData.condition) newErrors.condition = 'Please select the item condition.';
+    if (!formData.meeting_place.trim()) newErrors.meeting_place = 'Please provide a meeting place.';
+    if (!formData.contact_number.trim()) newErrors.contact_number = 'Please provide a contact number.';
+    if (!formData.facebook_url.trim()) newErrors.facebook_url = 'Please provide a Facebook profile link.';
     return newErrors;
   };
 
@@ -63,6 +69,9 @@ const AddItemPage = () => {
             description: formData.description,
             category: formData.category,
             condition: formData.condition,
+            meeting_place: formData.meeting_place,
+            contact_number: formData.contact_number,
+            facebook_url: formData.facebook_url,
             visibility: formData.visibility,
             photo: formData.image,
           }),
@@ -157,6 +166,55 @@ const AddItemPage = () => {
                 <option value="Fair">Fair</option>
               </select>
               {errors.condition && <p className="error-message">{errors.condition}</p>}
+            </div>
+          </div>
+
+          <div className="form-section">
+            <h2>Owner Contact & Meetup</h2>
+            <p className="contact-privacy-note">
+              Your name comes from your account. Contact details are visible to users who can view this listing; choose a public place to meet.
+            </p>
+            <div className="input-group">
+              <label htmlFor="meeting_place">Meeting Place</label>
+              <input
+                type="text"
+                id="meeting_place"
+                placeholder="e.g., HCDC main lobby"
+                value={formData.meeting_place}
+                onChange={handleChange}
+                className={errors.meeting_place ? 'is-invalid' : ''}
+                maxLength={255}
+                required
+              />
+              {errors.meeting_place && <p className="error-message">{errors.meeting_place}</p>}
+            </div>
+            <div className="input-group">
+              <label htmlFor="contact_number">Contact Number</label>
+              <input
+                type="tel"
+                id="contact_number"
+                placeholder="e.g., +63 917 123 4567"
+                value={formData.contact_number}
+                onChange={handleChange}
+                className={errors.contact_number ? 'is-invalid' : ''}
+                maxLength={32}
+                required
+              />
+              {errors.contact_number && <p className="error-message">{errors.contact_number}</p>}
+            </div>
+            <div className="input-group">
+              <label htmlFor="facebook_url">Facebook Profile Link</label>
+              <input
+                type="url"
+                id="facebook_url"
+                placeholder="https://www.facebook.com/your-profile"
+                value={formData.facebook_url}
+                onChange={handleChange}
+                className={errors.facebook_url ? 'is-invalid' : ''}
+                maxLength={2048}
+                required
+              />
+              {errors.facebook_url && <p className="error-message">{errors.facebook_url}</p>}
             </div>
           </div>
 

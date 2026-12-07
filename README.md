@@ -14,8 +14,10 @@ does not connect directly to MySQL or phpMyAdmin.
 2. Open `http://localhost/phpmyadmin`.
 3. Select **Import** and run the numbered migrations in order:
    `database/migrations/001_item_management.sql`, then
-   `database/migrations/002_item_requests.sql`.
-   They create the `rekindle` database, item/request tables, relationships, and categories.
+   `database/migrations/002_item_requests.sql`, then
+   `database/migrations/003_item_contact_details.sql`.
+   They create the `rekindle` database, item/request tables, relationships, categories,
+   and per-listing owner contact fields.
    Alternatively, from the project directory run
    `C:\xampp\php\php.exe database\migrate.php` to apply all migrations.
 
@@ -24,6 +26,10 @@ installation (`127.0.0.1:3306`, database `rekindle`, user `root`, empty password
 If your MySQL settings differ, set `REKINDLE_DB_HOST`, `REKINDLE_DB_PORT`,
 `REKINDLE_DB_NAME`, `REKINDLE_DB_USER`, and `REKINDLE_DB_PASS` in the
 environment used to start PHP.
+
+Each new item listing requires a meeting place and contact number; its owner's
+name comes from their account, and a Facebook profile link is optional. Contact
+details are visible to users who are allowed to view that listing.
 
 ## Run the application
 

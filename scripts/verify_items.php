@@ -371,6 +371,9 @@ try {
     $image = ['path' => $png, 'type' => 'image/png', 'name' => 'photo.png'];
     $description = 'A complete description of this shared item.';
     $injectedTitle = "O'Brien Book'); DROP TABLE items; --";
+    $meetingPlace = 'HCDC Main Lobby';
+    $contactNumber = '+63 917 123 4567';
+    $facebookUrl = 'https://www.facebook.com/rekindle.test.owner';
 
     $anonymous = apiRequest($base, 'GET', '/api/items/list.php');
     check('anonymous list is available', $anonymous['status'] === 200 && ($anonymous['json']['success'] ?? null) === true, (string) $anonymous['body']);
@@ -387,12 +390,60 @@ try {
     ], ['photo' => $image]);
     check('missing title is rejected', $missing['status'] === 400 && isset($missing['json']['errors']['title']));
 
+    $missingContact = apiRequest($base, 'POST', '/api/items/create.php', $studentCookie, [
+        'title' => 'Missing contact item',
+        'description' => $description,
+        'category' => 'Books',
+        'condition' => 'New',
+        'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+    ]);
+    check(
+        'item creation requires a contact number',
+        $missingContact['status'] === 400 && isset($missingContact['json']['errors']['contact_number']),
+        (string) $missingContact['body']
+    );
+
+    $missingFacebook = apiRequest($base, 'POST', '/api/items/create.php', $studentCookie, [
+        'title' => 'Missing Facebook item',
+        'description' => $description,
+        'category' => 'Books',
+        'condition' => 'New',
+        'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+    ]);
+    check(
+        'item creation requires a Facebook profile link',
+        $missingFacebook['status'] === 400 && isset($missingFacebook['json']['errors']['facebook_url']),
+        (string) $missingFacebook['body']
+    );
+
+    $invalidFacebook = apiRequest($base, 'POST', '/api/items/create.php', $studentCookie, [
+        'title' => 'Invalid Facebook link item',
+        'description' => $description,
+        'category' => 'Books',
+        'condition' => 'New',
+        'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => 'https://example.com/impersonator',
+    ]);
+    check(
+        'item creation rejects non-Facebook contact links',
+        $invalidFacebook['status'] === 400 && isset($invalidFacebook['json']['errors']['facebook_url']),
+        (string) $invalidFacebook['body']
+    );
+
     $badCategory = apiRequest($base, 'POST', '/api/items/create.php', $studentCookie, [
         'title' => 'Bad category item',
         'description' => $description,
         'category' => 'Vehicles',
         'condition' => 'New',
         'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['photo' => $image]);
     check('invalid category is rejected', $badCategory['status'] === 400 && isset($badCategory['json']['errors']['category']));
 
@@ -402,6 +453,9 @@ try {
         'category' => 'Books',
         'condition' => 'New',
         'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['photo' => ['path' => $badFile, 'type' => 'image/png', 'name' => 'script.php.png']]);
     check('invalid image is rejected', $badImage['status'] === 400 && isset($badImage['json']['errors']['photo']), (string) $badImage['body']);
 
@@ -411,6 +465,9 @@ try {
         'category' => 'Books',
         'condition' => 'New',
         'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['image' => ['path' => $bigFile, 'type' => 'image/png', 'name' => 'big.png']]);
     check('oversized image is rejected', $tooBig['status'] === 400 && isset($tooBig['json']['errors']['photo']), (string) $tooBig['body']);
 
@@ -421,6 +478,9 @@ try {
         'condition' => 'Used - Good',
         'availability' => 'hcdc',
         'user_id' => (string) $communityId,
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['photo' => $image]);
     $hcdcItem = $created['json']['data']['item'] ?? null;
     check(
@@ -432,7 +492,10 @@ try {
             && ($hcdcItem['condition'] ?? '') === 'Good'
             && ($hcdcItem['visibility'] ?? '') === 'HCDC Students Only'
             && ($hcdcItem['availability'] ?? '') === 'Available'
-            && ($hcdcItem['owner_id'] ?? 0) === $studentId,
+            && ($hcdcItem['owner_id'] ?? 0) === $studentId
+            && ($hcdcItem['meeting_place'] ?? '') === $meetingPlace
+            && ($hcdcItem['contact_number'] ?? '') === $contactNumber
+            && ($hcdcItem['facebook_url'] ?? '') === $facebookUrl,
         (string) $created['body']
     );
 
@@ -454,6 +517,9 @@ try {
         'condition' => 'Like New',
         'visibility' => 'Open to the Community',
         'status' => 'Available',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['image' => $image]);
     $openItem = $open['json']['data']['item'] ?? null;
     $openId = (int) ($openItem['id'] ?? 0);
@@ -465,6 +531,9 @@ try {
         'category' => 'Bags',
         'condition' => 'Fair',
         'visibility' => 'community',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['photo' => $image]);
     $communityOpenId = (int) ($communityOpen['json']['data']['item']['id'] ?? 0);
     check('community member can create an open item', $communityOpen['status'] === 201, (string) $communityOpen['body']);
@@ -475,6 +544,9 @@ try {
         'category' => 'Household Items',
         'condition' => 'New',
         'visibility' => 'HCDC Students Only',
+        'meeting_place' => $meetingPlace,
+        'contact_number' => $contactNumber,
+        'facebook_url' => $facebookUrl,
     ], ['photo' => $image]);
     $communityPrivateId = (int) ($communityPrivate['json']['data']['item']['id'] ?? 0);
     check('visibility can be set to HCDC Students Only', $communityPrivate['status'] === 201, (string) $communityPrivate['body']);
@@ -535,7 +607,10 @@ try {
         'student can open an HCDC listing',
         $visibleDetails['status'] === 200
             && ($visibleDetails['json']['data']['item']['owner'] ?? '') === 'Item Test Student'
-            && ($visibleDetails['json']['data']['item']['is_owner'] ?? false) === true,
+            && ($visibleDetails['json']['data']['item']['is_owner'] ?? false) === true
+            && ($visibleDetails['json']['data']['item']['meeting_place'] ?? '') === $meetingPlace
+            && ($visibleDetails['json']['data']['item']['contact_number'] ?? '') === $contactNumber
+            && ($visibleDetails['json']['data']['item']['facebook_url'] ?? '') === $facebookUrl,
         (string) $visibleDetails['body']
     );
 
@@ -579,17 +654,34 @@ try {
     check('another user cannot delete the item', $forbiddenDelete['status'] === 403 && itemRow($hcdcId) !== null, (string) $forbiddenDelete['body']);
 
     $originalPath = (string) (itemRow($hcdcId)['photo_path'] ?? '');
+    $blankFacebookUpdate = apiRequest($base, 'PUT', '/api/items/update.php', $studentCookie, [], [], json_encode([
+        'id' => $hcdcId,
+        'facebook_url' => '',
+    ], JSON_THROW_ON_ERROR));
+    check(
+        'item updates reject a blank Facebook profile link',
+        $blankFacebookUpdate['status'] === 400
+            && isset($blankFacebookUpdate['json']['errors']['facebook_url']),
+        (string) $blankFacebookUpdate['body']
+    );
+
     $edited = apiRequest($base, 'PUT', '/api/items/update.php', $studentCookie, [], [], json_encode([
         'id' => $hcdcId,
         'title' => 'Updated HCDC textbook ' . $token,
         'description' => 'Updated description for the same listing.',
         'user_id' => $outsiderId,
+        'meeting_place' => 'HCDC Library Entrance',
+        'contact_number' => '+63 918 555 0101',
+        'facebook_url' => 'https://www.facebook.com/updated.test.owner',
     ], JSON_THROW_ON_ERROR));
     $editedRow = itemRow($hcdcId);
     check(
         'owner can edit and the original photo is kept',
         $edited['status'] === 200
             && ($edited['json']['data']['item']['title'] ?? '') === 'Updated HCDC textbook ' . $token
+            && ($edited['json']['data']['item']['meeting_place'] ?? '') === 'HCDC Library Entrance'
+            && ($edited['json']['data']['item']['contact_number'] ?? '') === '+63 918 555 0101'
+            && ($edited['json']['data']['item']['facebook_url'] ?? '') === 'https://www.facebook.com/updated.test.owner'
             && $editedRow !== null
             && (int) $editedRow['user_id'] === $studentId
             && (string) $editedRow['photo_path'] === $originalPath

@@ -73,6 +73,45 @@
   margin-top: 20px;
 }
 
+.item-contact-card {
+  margin-top: 28px;
+  padding: 24px;
+  border: 1px solid #e7e9ed;
+  border-radius: 12px;
+  background: #f8f9fb;
+}
+
+.item-contact-card h2 {
+  margin: 0 0 16px;
+  font-size: 1.35rem;
+}
+
+.item-contact-card dl {
+  display: grid;
+  gap: 14px;
+  margin: 0;
+}
+
+.item-contact-card dl > div {
+  display: grid;
+  grid-template-columns: minmax(130px, 0.35fr) 1fr;
+  gap: 12px;
+}
+
+.item-contact-card dt {
+  font-weight: 700;
+}
+
+.item-contact-card dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.item-contact-card a {
+  color: var(--blue);
+  font-weight: 600;
+}
+
 .item-details-image {
   display: block;
   width: 100%;

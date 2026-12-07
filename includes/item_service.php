@@ -175,10 +175,10 @@ function createItem(array $user, array $input, ?array $file): array
         $statement = $pdo->prepare(
             'INSERT INTO items (
                 user_id, category_id, title, description, item_condition,
-                photo_path, availability, visibility
+                photo_path, availability, visibility, meeting_place, contact_number, facebook_url
              ) VALUES (
                 :user_id, :category_id, :title, :description, :item_condition,
-                :photo_path, :availability, :visibility
+                :photo_path, :availability, :visibility, :meeting_place, :contact_number, :facebook_url
              )'
         );
         $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
@@ -189,6 +189,13 @@ function createItem(array $user, array $input, ?array $file): array
         $statement->bindValue(':photo_path', $photo['path']);
         $statement->bindValue(':availability', $parsed['fields']['availability']);
         $statement->bindValue(':visibility', $parsed['fields']['visibility']);
+        $statement->bindValue(':meeting_place', $parsed['fields']['meeting_place']);
+        $statement->bindValue(':contact_number', $parsed['fields']['contact_number']);
+        if ($parsed['fields']['facebook_url'] === '') {
+            $statement->bindValue(':facebook_url', null, PDO::PARAM_NULL);
+        } else {
+            $statement->bindValue(':facebook_url', $parsed['fields']['facebook_url']);
+        }
         $statement->execute();
         $id = (int) $pdo->lastInsertId();
         $pdo->commit();
@@ -373,7 +380,10 @@ function updateItem(array $user, array $input, ?array $file): array
                  item_condition = :item_condition,
                  photo_path = :photo_path,
                  availability = :availability,
-                 visibility = :visibility
+                 visibility = :visibility,
+                 meeting_place = :meeting_place,
+                 contact_number = :contact_number,
+                 facebook_url = :facebook_url
              WHERE id = :id AND user_id = :user_id'
         );
         $statement->bindValue(':category_id', $categoryId, PDO::PARAM_INT);
@@ -388,6 +398,13 @@ function updateItem(array $user, array $input, ?array $file): array
         }
         $statement->bindValue(':availability', $parsed['fields']['availability']);
         $statement->bindValue(':visibility', $parsed['fields']['visibility']);
+        $statement->bindValue(':meeting_place', $parsed['fields']['meeting_place']);
+        $statement->bindValue(':contact_number', $parsed['fields']['contact_number']);
+        if ($parsed['fields']['facebook_url'] === '') {
+            $statement->bindValue(':facebook_url', null, PDO::PARAM_NULL);
+        } else {
+            $statement->bindValue(':facebook_url', $parsed['fields']['facebook_url']);
+        }
         $statement->bindValue(':id', $id, PDO::PARAM_INT);
         $statement->bindValue(':user_id', $user['id'], PDO::PARAM_INT);
         $statement->execute();
@@ -655,6 +672,46 @@ function collectItemFields(array $input, ?array $existing): array
         $errors['availability'] = 'Invalid availability or visibility value.';
     }
 
+    $meetingPlace = $creating || array_key_exists('meeting_place', $input)
+        ? cleanItemText((string) ($input['meeting_place'] ?? ''))
+        : (string) ($existing['meeting_place'] ?? '');
+    if ($creating || array_key_exists('meeting_place', $input)) {
+        $length = mb_strlen($meetingPlace);
+        if ($meetingPlace === '') {
+            $errors['meeting_place'] = 'A meeting place is required.';
+        } elseif ($length > 255) {
+            $errors['meeting_place'] = 'Meeting place must be 255 characters or fewer.';
+        }
+    }
+
+    $contactNumber = $creating || array_key_exists('contact_number', $input)
+        ? trim((string) ($input['contact_number'] ?? ''))
+        : (string) ($existing['contact_number'] ?? '');
+    if ($creating || array_key_exists('contact_number', $input)) {
+        $digitCount = preg_match_all('/[0-9]/', $contactNumber);
+        if ($contactNumber === '') {
+            $errors['contact_number'] = 'A contact number is required.';
+        } elseif (
+            mb_strlen($contactNumber) > 32
+            || preg_match('/^\+?[0-9][0-9(). -]{5,30}$/', $contactNumber) !== 1
+            || $digitCount < 7
+            || $digitCount > 15
+        ) {
+            $errors['contact_number'] = 'Enter a valid phone number using digits and common phone punctuation.';
+        }
+    }
+
+    $facebookUrl = $creating || array_key_exists('facebook_url', $input)
+        ? trim((string) ($input['facebook_url'] ?? ''))
+        : (string) ($existing['facebook_url'] ?? '');
+    if ($creating || array_key_exists('facebook_url', $input)) {
+        if ($facebookUrl === '') {
+            $errors['facebook_url'] = 'A Facebook profile link is required.';
+        } elseif (mb_strlen($facebookUrl) > 2048 || !validFacebookUrl($facebookUrl)) {
+            $errors['facebook_url'] = 'Enter a valid HTTPS link to a Facebook profile or page.';
+        }
+    }
+
     return [
         'errors' => $errors,
         'fields' => [
@@ -664,8 +721,36 @@ function collectItemFields(array $input, ?array $existing): array
             'condition' => $condition ?? '',
             'visibility' => $visibility ?? 'community',
             'availability' => $availability ?? 'Available',
+            'meeting_place' => $meetingPlace,
+            'contact_number' => $contactNumber,
+            'facebook_url' => $facebookUrl,
         ],
     ];
+}
+
+function validFacebookUrl(string $value): bool
+{
+    if (filter_var($value, FILTER_VALIDATE_URL) === false) {
+        return false;
+    }
+    $parts = parse_url($value);
+    if (
+        !is_array($parts)
+        || strtolower((string) ($parts['scheme'] ?? '')) !== 'https'
+        || isset($parts['user'])
+        || isset($parts['pass'])
+    ) {
+        return false;
+    }
+
+    return in_array(strtolower((string) ($parts['host'] ?? '')), [
+        'facebook.com',
+        'www.facebook.com',
+        'm.facebook.com',
+        'fb.com',
+        'www.fb.com',
+        'fb.me',
+    ], true);
 }
 
 function resolveCategoryName(array $input): ?string
@@ -760,7 +845,8 @@ function categoryIdByName(PDO $pdo, string $name): ?int
 function itemSelectSql(): string
 {
     return 'SELECT i.id, i.user_id, i.category_id, i.title, i.description, i.item_condition,
-            i.photo_path, i.availability, i.visibility, i.created_at, i.updated_at,
+            i.photo_path, i.availability, i.visibility, i.meeting_place, i.contact_number,
+            i.facebook_url, i.created_at, i.updated_at,
             c.name AS category_name, u.full_name AS owner_name
         FROM items i
         INNER JOIN categories c ON c.id = i.category_id
@@ -829,6 +915,9 @@ function formatItem(array $row, array $viewer): array
         'category_id' => (int) $row['category_id'],
         'category' => (string) $row['category_name'],
         'condition' => (string) $row['item_condition'],
+        'meeting_place' => (string) ($row['meeting_place'] ?? ''),
+        'contact_number' => (string) ($row['contact_number'] ?? ''),
+        'facebook_url' => isset($row['facebook_url']) ? (string) $row['facebook_url'] : null,
         'photo' => $photo,
         'imageUrl' => $photo,
         'availability' => (string) $row['availability'],

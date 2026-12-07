@@ -17,6 +17,13 @@
   color: var(--text-secondary);
 }
 
+.contact-privacy-note {
+  color: var(--text-secondary);
+  font-size: 0.9rem;
+  line-height: 1.5;
+  margin-bottom: 1.5rem;
+}
+
 .add-item-form {
   max-width: 800px;
   margin: 0 auto;
@@ -46,6 +53,8 @@
 }
 
 .add-item-form input[type="text"],
+.add-item-form input[type="tel"],
+.add-item-form input[type="url"],
 .add-item-form textarea,
 .add-item-form select {
   width: 100%;
@@ -57,6 +66,8 @@
 }
 
 .add-item-form input[type="text"]:focus,
+.add-item-form input[type="tel"]:focus,
+.add-item-form input[type="url"]:focus,
 .add-item-form textarea:focus,
 .add-item-form select:focus {
   outline: none;

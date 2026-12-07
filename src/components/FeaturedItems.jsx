@@ -7,7 +7,7 @@ const FeaturedItems = () => {
     {
       title: 'Books & supplies',
       description: 'Textbooks, notebooks, and the essentials of campus life.',
-      image: 'https://images.unsplash.com/photo-14565130808-af5307749ee6?auto=format&fit=crop&w=800&q=80',
+      image: '/images/book-webdev.png',
     },
     {
       title: 'Clothing',
